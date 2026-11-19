@@ -293,6 +293,7 @@ class SaleOrderLine(models.Model):
         "order_type",
         "call_off_line_ids.state",
         "call_off_line_ids.product_uom_id",
+        "call_off_line_ids.product_uom_qty",
         "product_uom_qty",
         "product_uom_id",
     )
@@ -737,12 +738,19 @@ class SaleOrderLine(models.Model):
         the existing reservation, launch the stock rule on the blanket order lines
         for the quantity to deliver and create a new reservation for the remaining
         quantity.
+
+        When the quantity of a confirmed call-off order line changes, only the
+        difference is delivered, as for a sale order line: a decrease is
+        removed from the delivery of the call-off order.
         """
         self.ensure_one()
         if self.order_type != "blanket":
             raise ValueError("This method is only valid for blanket order lines.")
+        previous_qty = (previous_product_uom_qty or {}).get(call_off_line.id, 0.0)
         qty_to_deliver = call_off_line.product_uom_id._compute_quantity(
-            call_off_line.product_uom_qty, self.product_uom_id, round=False
+            call_off_line.product_uom_qty - previous_qty,
+            self.product_uom_id,
+            round=False,
         )
         old_state = self.state
         if old_state == "done":
@@ -768,6 +776,22 @@ class SaleOrderLine(models.Model):
             raise ValueError(
                 f"Invalid blanket reservation strategy: {reservation_strategy}."
             )
+        self._deliver_call_off_qty_with_manual_delivery(qty_to_deliver)
+
+    def _deliver_call_off_qty_with_manual_delivery(self, qty_to_deliver):
+        """Deliver a quantity of the blanket order line for the call-off order
+        being processed, through the manual delivery wizard.
+
+        The delivery is planned as the call-off order line would be: to the
+        shipping address of the call-off order, on its dates and in its
+        packaging. sale_manual_delivery groups the deliveries by address and
+        date, so the call-off orders shipped to the same address on the same
+        day share their picking, while the others get their own one.
+
+        :param qty_to_deliver: quantity to deliver, in the UoM of the blanket
+            order line. A negative quantity is removed from the delivery.
+        """
+        self.ensure_one()
         wizard = (
             self.env["manual.delivery"]
             .with_context(
@@ -779,17 +803,32 @@ class SaleOrderLine(models.Model):
         )
         call_off_order = self._get_call_off_order_to_deliver()
         if call_off_order:
-            # Ensure that that the call-off order order to deliver for the
-            # same date are grouped together in the same picking if possible.
-            # This is done by setting the date_planned of the wizard to the
-            # commitment date of the call-off order if it is set, otherwise to
-            # the date_order of the call-off order. sale_manual_delivery will
-            # use this date as criteria into the procurement group.
-            wizard.date_planned = (
-                call_off_order.commitment_date or call_off_order.date_order
+            call_off_line = self.browse(self.env.context["call_off_sale_line_id"])
+            call_off_values = call_off_line._prepare_procurement_values()
+            wizard.partner_id = call_off_order.partner_shipping_id
+            # The wizard plans the delivery on a day: take the day of the
+            # call-off's delivery in the user's time zone, not the UTC one.
+            wizard.date_planned = fields.Date.context_today(
+                self, call_off_values["date_planned"]
             )
-        wizard.line_ids.quantity = qty_to_deliver
-        wizard.confirm()
+            wizard.date_deadline = call_off_values["date_deadline"]
+            wizard.line_ids.packaging_uom_id = call_off_values["packaging_uom_id"]
+        if self.product_uom_id.compare(qty_to_deliver, 0) >= 0:
+            wizard.line_ids.quantity = qty_to_deliver
+            wizard.confirm()
+            return
+        # The wizard skips negative quantities: run the procurement it would
+        # run, as sale_stock does for a decreased sale order line. The
+        # negative move is merged into the move of the call-off order.
+        line = self.with_context(sale_manual_delivery=wizard)
+        values = line._prepare_procurement_values()
+        values["reference_ids"] = line._get_stock_reference()
+        product_qty, procurement_uom = self.product_uom_id._adjust_uom_quantities(
+            qty_to_deliver, self.product_id.uom_id
+        )
+        self.env["stock.rule"].run(
+            line._create_procurements(product_qty, procurement_uom, values)
+        )
 
     def _prepare_call_of_vals_to_deliver_quantity(self, product_uom_qty):
         """Prepare the values to create a new call-off order line for the quantity
