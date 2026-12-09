@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <!-- VIEWS -->
 
@@ -338,7 +338,7 @@
 
     <!-- ACTIONS (SERVER) -->
 
-    <record model="ir.actions.act_window" id="act_open_blanket_order_view">
+    <record id="act_open_blanket_order_view" model="ir.actions.act_window">
         <field name="name">Blanket Orders</field>
         <field name="type">ir.actions.act_window</field>
         <field name="res_model">sale.blanket.order</field>

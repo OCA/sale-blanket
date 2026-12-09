@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <template id="report_blanketorder_document">
         <t t-call="web.external_layout">
@@ -20,7 +20,7 @@
                     <span>Blanket Order # </span>
                     <span t-field="doc.name" />
                 </h2>
-                <div class="row mt32 mb32" id="informations">
+                <div id="informations" class="row mt32 mb32">
                     <div t-if="doc.client_order_ref" class="col-3">
                         <strong>Your Reference:</strong>
                         <p t-field="doc.client_order_ref" />
@@ -112,7 +112,7 @@
                                     <td name="td_section_subtotal" colspan="99">
                                         <strong class="mr16">Subtotal</strong>
                                         <span
-                                            t-esc="current_subtotal"
+                                            t-out="current_subtotal"
                                             t-options='{"widget": "monetary", "display_currency": doc.pricelist_id.currency_id}'
                                         />
                                     </td>

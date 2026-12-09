@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <!-- VIEWS -->
 
@@ -187,8 +187,8 @@
     <!-- MENU'S -->
 
     <menuitem
-        action="act_open_sale_blanket_order_lines_view_tree"
         id="menu_sale_blanket_order_line"
+        action="act_open_sale_blanket_order_lines_view_tree"
         groups="sales_team.group_sale_salesman"
         sequence="21"
         parent="sale.sale_order_menu"

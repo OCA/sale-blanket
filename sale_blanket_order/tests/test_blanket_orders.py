@@ -237,25 +237,29 @@ class TestSaleBlanketOrders(SaleCommon):
         ).analytic_distribution = self.analytic_distribution
         blanket_order.action_confirm()
 
-        with Form(
-            self.blanket_order_wiz_obj.with_context(
-                active_id=blanket_order.id, active_model="sale.blanket.order"
-            )
-        ) as wizard:
-            with wizard.line_ids.edit(0) as line:
-                self.assertEqual(line.product_id, self.product1)
-                line.qty = 10.0
+        with (
+            Form(
+                self.blanket_order_wiz_obj.with_context(
+                    active_id=blanket_order.id, active_model="sale.blanket.order"
+                )
+            ) as wizard,
+            wizard.line_ids.edit(0) as line,
+        ):
+            self.assertEqual(line.product_id, self.product1)
+            line.qty = 10.0
         wizard1 = wizard.save()
         wizard1.create_sale_order()
 
-        with Form(
-            self.blanket_order_wiz_obj.with_context(
-                active_id=blanket_order.id, active_model="sale.blanket.order"
-            )
-        ) as wizard:
-            with wizard.line_ids.edit(0) as line:
-                self.assertEqual(line.product_id, self.product1)
-                line.qty = 10.0
+        with (
+            Form(
+                self.blanket_order_wiz_obj.with_context(
+                    active_id=blanket_order.id, active_model="sale.blanket.order"
+                )
+            ) as wizard,
+            wizard.line_ids.edit(0) as line,
+        ):
+            self.assertEqual(line.product_id, self.product1)
+            line.qty = 10.0
         wizard2 = wizard.save()
         wizard2.create_sale_order()
 
@@ -432,14 +436,16 @@ class TestSaleBlanketOrders(SaleCommon):
         wizard2 = wizard.save()
         wizard2.create_sale_order()
 
-        with Form(
-            self.blanket_order_wiz_obj.with_context(
-                active_id=blanket_order.id, active_model="sale.blanket.order"
-            )
-        ) as wizard:
-            with wizard.line_ids.edit(0) as line:
-                self.assertEqual(line.product_id, self.product2)
-                line.qty = 10.0
+        with (
+            Form(
+                self.blanket_order_wiz_obj.with_context(
+                    active_id=blanket_order.id, active_model="sale.blanket.order"
+                )
+            ) as wizard,
+            wizard.line_ids.edit(0) as line,
+        ):
+            self.assertEqual(line.product_id, self.product2)
+            line.qty = 10.0
         wizard3 = wizard.save()
         wizard3.create_sale_order()
 

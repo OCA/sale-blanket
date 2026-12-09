@@ -33,8 +33,9 @@ class BlanketOrderWizard(models.TransientModel):
     def _check_started_blanket_orders(self, blanket_orders):
         today = fields.Date.today()
         for blanket_order in blanket_orders.filtered(
-            lambda order: order.validity_start_date
-            and order.validity_start_date > today
+            lambda order: (
+                order.validity_start_date and order.validity_start_date > today
+            )
         ):
             raise UserError(
                 self.env._(
@@ -98,8 +99,9 @@ class BlanketOrderWizard(models.TransientModel):
                 },
             )
             for bol in bo_lines.filtered(
-                lambda bo_line: not bo_line.display_type
-                and bo_line.remaining_uom_qty != 0.0
+                lambda bo_line: (
+                    not bo_line.display_type and bo_line.remaining_uom_qty != 0.0
+                )
             )
         ]
         return lines

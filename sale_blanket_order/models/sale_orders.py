@@ -44,8 +44,10 @@ class SaleOrder(models.Model):
     @api.constrains("partner_id")
     def check_partner_id(self):
         if self.order_line.filtered(
-            lambda r: r.blanket_order_line
-            and r.blanket_order_line.partner_id != self.partner_id
+            lambda r: (
+                r.blanket_order_line
+                and r.blanket_order_line.partner_id != self.partner_id
+            )
         ):
             raise ValidationError(
                 self.env._(
@@ -175,8 +177,9 @@ class SaleOrderLine(models.Model):
     @api.constrains("product_id")
     def check_product_id(self):
         if self.filtered(
-            lambda r: r.blanket_order_line
-            and r.product_id != r.blanket_order_line.product_id
+            lambda r: (
+                r.blanket_order_line and r.product_id != r.blanket_order_line.product_id
+            )
         ):
             raise ValidationError(
                 self.env._(
@@ -187,8 +190,10 @@ class SaleOrderLine(models.Model):
     @api.constrains("currency_id")
     def check_currency(self):
         if self.filtered(
-            lambda r: r.blanket_order_line
-            and r.currency_id != r.blanket_order_line.order_id.currency_id
+            lambda r: (
+                r.blanket_order_line
+                and r.currency_id != r.blanket_order_line.order_id.currency_id
+            )
         ):
             raise ValidationError(
                 self.env._(
