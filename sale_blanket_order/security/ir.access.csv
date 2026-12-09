@@ -1,0 +1,12 @@
+id,name,model_id,group_id/id,operation,domain
+access_sale_blanket_order,sale.order,sale.blanket.order,sales_team.group_sale_salesman,cru,
+access_sale_blanket_order_line,sale.order.line,sale.blanket.order.line,sales_team.group_sale_salesman,crud,
+access_sale_blanket_order_manager,sale.order.manager,sale.blanket.order,sales_team.group_sale_manager,crud,
+access_sale_blanket_order_line_manager,sale.order.line.manager,sale.blanket.order.line,sales_team.group_sale_manager,crud,
+access_sale_blanket_order_accountant,sale.order.accountant,sale.blanket.order,account.group_account_user,ru,
+access_sale_blanket_order_line_accountant,sale.order.line accountant,sale.blanket.order.line,account.group_account_user,ru,
+access_sale_blanket_order_line_user,sale.order.line user,sale.blanket.order.line,base.group_user,r,
+access_sale_blanket_order_wizard_user,sale.blanket.order.wizard user,sale.blanket.order.wizard,base.group_user,crud,
+access_sale_blanket_order_wizard_line_user,sale.blanket.order.wizard.line user,sale.blanket.order.wizard.line,base.group_user,crud,
+blanket_order_comp_rule,Blanket Order multi-company,sale.blanket.order,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+blanket_order_line_comp_rule,Blanket Order Line multi-company,sale.blanket.order.line,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
