@@ -73,7 +73,7 @@
                             type="object"
                             class="oe_stat_button"
                             invisible="not sale_count"
-                            icon="fa-list-alt"
+                            icon="list_alt"
                         >
                             <field
                                 name="sale_count"
@@ -86,7 +86,7 @@
                             name="action_view_sale_blanket_order_line"
                             class="oe_stat_button"
                             invisible="not line_count"
-                            icon="fa-list"
+                            icon="list"
                         >
                             <field name="line_count" widget="statinfo" string="Lines" />
                         </button>

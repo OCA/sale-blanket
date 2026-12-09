@@ -1,6 +1,8 @@
 # Copyright 2018 ACSONE SA/NV
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
+from typing import ClassVar
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import float_is_zero
@@ -9,16 +11,14 @@ from odoo.tools.misc import format_date
 
 class BlanketOrder(models.Model):
     _name = "sale.blanket.order"
-    _inherit = ["mail.thread", "mail.activity.mixin"]
+    _inherit: ClassVar[list[str]] = ["mail.thread", "mail.activity.mixin"]
     _description = "Blanket Order"
     _check_company_auto = True
 
     @api.model
     def _default_note(self):
         return (
-            self.env["ir.config_parameter"]
-            .sudo()
-            .get_param("account.use_invoice_terms")
+            self.env["ir.config_parameter"].sudo().get_bool("account.use_invoice_terms")
             and self.env.company.invoice_terms
             or ""
         )
@@ -41,7 +41,6 @@ class BlanketOrder(models.Model):
     name = fields.Char(default="Draft", readonly=True, copy=False)
     partner_id = fields.Many2one(
         "res.partner",
-        string="Partner",
     )
     line_ids = fields.One2many(
         "sale.blanket.order.line", "order_id", string="Order lines", copy=True
@@ -58,7 +57,6 @@ class BlanketOrder(models.Model):
     )
     pricelist_id = fields.Many2one(
         "product.pricelist",
-        string="Pricelist",
         required=True,
     )
     currency_id = fields.Many2one("res.currency", related="pricelist_id.currency_id")
@@ -112,7 +110,6 @@ class BlanketOrder(models.Model):
 
     fiscal_position_id = fields.Many2one(
         "account.fiscal.position",
-        string="Fiscal Position",
         check_company=True,
     )
 
@@ -190,7 +187,7 @@ class BlanketOrder(models.Model):
         "confirmed",
     )
     def _compute_state(self):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         precision = self.env["decimal.precision"].precision_get(
             "Product Unit of Measure"
         )
@@ -268,7 +265,7 @@ class BlanketOrder(models.Model):
             )
 
     def _validate(self):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         for order in self:
             if not order.validity_date:
                 raise UserError(self.env._("Validity date is mandatory"))
@@ -324,7 +321,7 @@ class BlanketOrder(models.Model):
 
     @api.model
     def expire_orders(self):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         expired_orders = self.search(
             [("state", "=", "open"), ("validity_date", "<=", today)]
         )
@@ -380,7 +377,11 @@ class BlanketOrder(models.Model):
 class BlanketOrderLine(models.Model):
     _name = "sale.blanket.order.line"
     _description = "Blanket Order Line"
-    _inherit = ["mail.thread", "mail.activity.mixin", "analytic.mixin"]
+    _inherit: ClassVar[list[str]] = [
+        "mail.thread",
+        "mail.activity.mixin",
+        "analytic.mixin",
+    ]
 
     @api.depends(
         "original_uom_qty",
@@ -415,7 +416,6 @@ class BlanketOrderLine(models.Model):
     order_id = fields.Many2one("sale.blanket.order", required=True, ondelete="cascade")
     product_id = fields.Many2one(
         "product.product",
-        string="Product",
         domain=[("sale_ok", "=", True)],
     )
     product_uom = fields.Many2one("uom.uom", string="Unit of Measure")
@@ -509,7 +509,7 @@ class BlanketOrderLine(models.Model):
             product=self.product_id,
             quantity=self.original_uom_qty or 1.0,
             uom=self.product_uom,
-            date=fields.Date.today(),
+            date=fields.Date.context_today(self),
             currency=self.currency_id,
         )
 
@@ -531,7 +531,7 @@ class BlanketOrderLine(models.Model):
             product=self.product_id,
             quantity=self.original_uom_qty or 1.0,
             uom=self.product_uom,
-            date=fields.Date.today(),
+            date=fields.Date.context_today(self),
             currency=self.currency_id,
         )
 
@@ -609,7 +609,7 @@ class BlanketOrderLine(models.Model):
                     line.product_id,
                     quantity=line.original_uom_qty or 1.0,
                     uom=line.product_uom,
-                    date=fields.Date.today(),
+                    date=fields.Date.context_today(self),
                 )
 
     def _validate(self):

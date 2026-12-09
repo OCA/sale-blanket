@@ -1,6 +1,6 @@
 # Copyright (C) 2018 Eficent Business and IT Consulting Services S.L.
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl.html).
-from datetime import date, timedelta
+from datetime import timedelta
 
 from odoo import fields
 from odoo.exceptions import UserError
@@ -10,6 +10,8 @@ from odoo.addons.sale.tests.common import SaleCommon
 
 
 class TestSaleBlanketOrders(SaleCommon):
+    _test_user_groups = None
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -96,8 +98,9 @@ class TestSaleBlanketOrders(SaleCommon):
             ]
         )
 
-        cls.yesterday = date.today() - timedelta(days=1)
-        cls.tomorrow = date.today() + timedelta(days=1)
+        today = fields.Date.context_today(cls.env.user)
+        cls.yesterday = today - timedelta(days=1)
+        cls.tomorrow = today + timedelta(days=1)
         cls.analytic_plan_1 = cls.env["account.analytic.plan"].create(
             [
                 {
@@ -196,7 +199,7 @@ class TestSaleBlanketOrders(SaleCommon):
             )
         self.assertEqual(blanket_order.line_ids[0].taxes_id, self.tax1)
 
-        pricelist_item.write({"compute_price": "percentage"})
+        pricelist_item.write({"compute_price": "discount"})
         self.assertEqual(blanket_order.state, "draft")
 
         # date in the past
@@ -341,6 +344,7 @@ class TestSaleBlanketOrders(SaleCommon):
 
         bo_lines = blanket_order.line_ids
 
+        self.env.user.group_ids += self.env.ref("product.group_product_pricelist")
         with Form(self.so_obj) as so:
             so.partner_id = self.partner
             so.payment_term_id = self.payment_term
@@ -373,6 +377,7 @@ class TestSaleBlanketOrders(SaleCommon):
         blanket_order = bo.save()
         blanket_order.action_confirm()
 
+        self.env.user.group_ids += self.env.ref("product.group_product_pricelist")
         with Form(self.so_obj) as so:
             so.partner_id = self.partner
             so.payment_term_id = self.payment_term

@@ -1,6 +1,6 @@
 # Copyright (C) 2018 Eficent Business and IT Consulting Services S.L.
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl.html).
-from datetime import date, timedelta
+from datetime import timedelta
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
@@ -55,10 +55,11 @@ class TestSaleOrder(TestSaleCommon):
                 "default_code": "PROD_DEL03",
             }
         )
-        cls.validity_start = date.today()
-        cls.validity = date.today() + timedelta(days=365)
-        cls.date_schedule_1 = date.today() + timedelta(days=10)
-        cls.date_schedule_2 = date.today() + timedelta(days=20)
+        today = fields.Date.context_today(cls.env.user)
+        cls.validity_start = today
+        cls.validity = today + timedelta(days=365)
+        cls.date_schedule_1 = today + timedelta(days=10)
+        cls.date_schedule_2 = today + timedelta(days=20)
 
     def create_blanket_order_01(self):
         with Form(self.blanket_order_obj) as bo:

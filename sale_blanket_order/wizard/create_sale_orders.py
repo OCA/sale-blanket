@@ -31,7 +31,7 @@ class BlanketOrderWizard(models.TransientModel):
 
     @api.model
     def _check_started_blanket_orders(self, blanket_orders):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         for blanket_order in blanket_orders.filtered(
             lambda order: (
                 order.validity_start_date and order.validity_start_date > today
@@ -239,7 +239,16 @@ class BlanketOrderWizardLine(models.TransientModel):
 
     wizard_id = fields.Many2one("sale.blanket.order.wizard")
     blanket_line_id = fields.Many2one("sale.blanket.order.line")
-    analytic_distribution = fields.Json(related="blanket_line_id.analytic_distribution")
+    analytic_distribution = fields.Json(
+        related="blanket_line_id.analytic_distribution",
+        # We need the following to avoid a warning, as we are inheriting this field
+        # together with its attributes
+        compute=None,
+        search=None,
+        store=False,
+        copy=False,
+        readonly=True,
+    )
     product_id = fields.Many2one(
         "product.product", related="blanket_line_id.product_id", string="Product"
     )
@@ -258,3 +267,6 @@ class BlanketOrderWizardLine(models.TransientModel):
     company_id = fields.Many2one(
         "res.company", related="blanket_line_id.company_id", string="Company"
     )
+
+    def _check_analytic_distribution(self):
+        pass

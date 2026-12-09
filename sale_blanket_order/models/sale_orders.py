@@ -1,7 +1,7 @@
 # Copyright 2018 ACSONE SA/NV
 # Copyright 2019 Eficent and IT Consulting Services, S.L.
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
-from datetime import date, timedelta
+from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
@@ -82,7 +82,7 @@ class SaleOrderLine(models.Model):
         # We get the blanket order line with enough quantity and closest
         # scheduled date
         assigned_bo_line = False
-        date_planned = date.today()
+        date_planned = fields.Date.context_today(self)
         date_delta = timedelta(days=365)
         for line in bo_lines.filtered(lambda bo_line: bo_line.date_schedule):
             date_schedule = line.date_schedule
@@ -96,7 +96,7 @@ class SaleOrderLine(models.Model):
             return non_date_bo_lines[0]
 
     def _get_eligible_bo_lines_domain(self, base_qty):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self)
         # Keep only blanket order lines that can actually satisfy this sale line:
         # same product and currency, enough remaining quantity, open contract,
         # and a validity period that has already started.
