@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Camptocamp SA
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="view_order_form" model="ir.ui.view">
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form" />
+        <field name="arch" type="xml">
+            <!-- On a call-off order, the 0.0 prices give way to the blanket order ones -->
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='price_unit']"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                >parent.order_type == 'call_off'</attribute>
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='price_unit']"
+                position="after"
+            >
+                <field
+                    name="call_off_price_unit"
+                    string="Unit Price"
+                    column_invisible="parent.order_type != 'call_off'"
+                />
+                <field
+                    name="call_off_tax_ids"
+                    string="Taxes"
+                    widget="many2many_tax_tags"
+                    column_invisible="parent.order_type != 'call_off'"
+                    optional="show"
+                />
+                <field
+                    name="call_off_discount"
+                    string="Disc.%"
+                    groups="sale.group_discount_per_so_line"
+                    column_invisible="parent.order_type != 'call_off'"
+                    optional="show"
+                />
+                <field
+                    name="call_off_price_subtotal"
+                    string="Amount"
+                    column_invisible="parent.order_type != 'call_off' or parent.company_price_include == 'tax_included'"
+                />
+                <field
+                    name="call_off_price_total"
+                    string="Amount"
+                    column_invisible="parent.order_type != 'call_off' or parent.company_price_include == 'tax_excluded'"
+                />
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='tax_ids']"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                >parent.order_type == 'call_off'</attribute>
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='discount']"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                >parent.order_type == 'call_off'</attribute>
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='price_subtotal'][1]"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                    add="parent.order_type == 'call_off'"
+                    separator=" or "
+                />
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='price_subtotal'][2]"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                    add="parent.order_type == 'call_off'"
+                    separator=" or "
+                />
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='price_total'][1]"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                    add="parent.order_type == 'call_off'"
+                    separator=" or "
+                />
+            </xpath>
+            <xpath
+                expr="//field[@name='order_line']/list/field[@name='price_total'][2]"
+                position="attributes"
+            >
+                <attribute
+                    name="column_invisible"
+                    add="parent.order_type == 'call_off'"
+                    separator=" or "
+                />
+            </xpath>
+            <field name="tax_totals" position="attributes">
+                <attribute name="invisible">order_type == 'call_off'</attribute>
+            </field>
+            <field name="tax_totals" position="after">
+                <field
+                    name="call_off_tax_totals"
+                    widget="account-tax-totals-field"
+                    nolabel="1"
+                    readonly="1"
+                    invisible="order_type != 'call_off'"
+                />
+            </field>
+        </field>
+    </record>
+</odoo>
