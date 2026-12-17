@@ -293,6 +293,7 @@ class SaleOrderLine(models.Model):
         "order_type",
         "call_off_line_ids.state",
         "call_off_line_ids.product_uom_id",
+        "call_off_line_ids.product_uom_qty",
         "product_uom_qty",
         "product_uom_id",
     )
@@ -541,6 +542,25 @@ class SaleOrderLine(models.Model):
         res["call_off_sale_line_id"] = call_off_sale_line_id
         return res
 
+    def _get_call_off_order_to_deliver(self):
+        """Return the call-off order on behalf of which the current (blanket
+        order) line is being processed to launch the stock rule.
+
+        When the reservation strategy of a blanket order is "at_call_off", the
+        stock rule is always launched on the blanket order line, never on the
+        call-off order line itself (see ``_launch_stock_rule_for_call_off_line``
+        below). The call-off order line is only available through the
+        ``call_off_sale_line_id`` context key, set in
+        ``_forward_stock_rule_to_blanket_order``.
+
+        Returns an empty recordset if the current line is not processed on
+        behalf of a call-off order.
+        """
+        call_off_line_id = self.env.context.get("call_off_sale_line_id")
+        if not call_off_line_id:
+            return self.env["sale.order"].browse()
+        return self.browse(call_off_line_id).order_id
+
     def _compute_tax_ids(self):
         # Overload to consider the call-off order lines in the computation
         # For these lines we don't want to apply taxes. If we don't enforce
@@ -617,9 +637,7 @@ class SaleOrderLine(models.Model):
         # the stock rule is launched on a single blanket order line for the
         # quantity still to deliver on this line.
         # We must also take care of the reservation strategy of the blanket order.
-        call_off_lines = self.browse()
-        if not self.env.context.get("disable_call_off_stock_rule"):
-            call_off_lines = self.filtered(lambda line: line.order_type == "call_off")
+        call_off_lines = self.filtered(lambda line: line.order_type == "call_off")
         other_lines = self - call_off_lines
         res = super(SaleOrderLine, other_lines)._action_launch_stock_rule(
             previous_product_uom_qty=previous_product_uom_qty
@@ -718,12 +736,19 @@ class SaleOrderLine(models.Model):
         the existing reservation, launch the stock rule on the blanket order lines
         for the quantity to deliver and create a new reservation for the remaining
         quantity.
+
+        When the quantity of a confirmed call-off order line changes, only the
+        difference is delivered, as for a sale order line: a decrease is
+        removed from the delivery of the call-off order.
         """
         self.ensure_one()
         if self.order_type != "blanket":
             raise ValueError("This method is only valid for blanket order lines.")
+        previous_qty = (previous_product_uom_qty or {}).get(call_off_line.id, 0.0)
         qty_to_deliver = call_off_line.product_uom_id._compute_quantity(
-            call_off_line.product_uom_qty, self.product_uom_id, round=False
+            call_off_line.product_uom_qty - previous_qty,
+            self.product_uom_id,
+            round=False,
         )
         old_state = self.state
         if old_state == "done":
@@ -749,6 +774,22 @@ class SaleOrderLine(models.Model):
             raise ValueError(
                 f"Invalid blanket reservation strategy: {reservation_strategy}."
             )
+        self._deliver_call_off_qty_with_manual_delivery(qty_to_deliver)
+
+    def _deliver_call_off_qty_with_manual_delivery(self, qty_to_deliver):
+        """Deliver a quantity of the blanket order line for the call-off order
+        being processed, through the manual delivery wizard.
+
+        The delivery is planned as the call-off order line would be: to the
+        shipping address of the call-off order, on its dates and in its
+        packaging. sale_manual_delivery groups the deliveries by address and
+        date, so the call-off orders shipped to the same address on the same
+        day share their picking, while the others get their own one.
+
+        :param qty_to_deliver: quantity to deliver, in the UoM of the blanket
+            order line. A negative quantity is removed from the delivery.
+        """
+        self.ensure_one()
         wizard = (
             self.env["manual.delivery"]
             .with_context(
@@ -758,8 +799,34 @@ class SaleOrderLine(models.Model):
             )
             .create({})
         )
-        wizard.line_ids.quantity = qty_to_deliver
-        wizard.confirm()
+        call_off_order = self._get_call_off_order_to_deliver()
+        if call_off_order:
+            call_off_line = self.browse(self.env.context["call_off_sale_line_id"])
+            call_off_values = call_off_line._prepare_procurement_values()
+            wizard.partner_id = call_off_order.partner_shipping_id
+            # The wizard plans the delivery on a day: take the day of the
+            # call-off's delivery in the user's time zone, not the UTC one.
+            wizard.date_planned = fields.Date.context_today(
+                self, call_off_values["date_planned"]
+            )
+            wizard.date_deadline = call_off_values["date_deadline"]
+            wizard.line_ids.packaging_uom_id = call_off_values["packaging_uom_id"]
+        if self.product_uom_id.compare(qty_to_deliver, 0) >= 0:
+            wizard.line_ids.quantity = qty_to_deliver
+            wizard.confirm()
+            return
+        # The wizard skips negative quantities: run the procurement it would
+        # run, as sale_stock does for a decreased sale order line. The
+        # negative move is merged into the move of the call-off order.
+        line = self.with_context(sale_manual_delivery=wizard)
+        values = line._prepare_procurement_values()
+        values["reference_ids"] = line._get_stock_reference()
+        product_qty, procurement_uom = self.product_uom_id._adjust_uom_quantities(
+            qty_to_deliver, self.product_id.uom_id
+        )
+        self.env["stock.rule"].run(
+            line._create_procurements(product_qty, procurement_uom, values)
+        )
 
     def _prepare_call_of_vals_to_deliver_quantity(self, product_uom_qty):
         """Prepare the values to create a new call-off order line for the quantity
