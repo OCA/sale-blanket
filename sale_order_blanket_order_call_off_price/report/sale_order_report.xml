@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Camptocamp SA
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <!--
+        A call-off order is sent to the customer: print the prices of its
+        blanket order instead of its 0.0 prices. The call-off cells are
+        inserted before the standard ones, hidden on call-off orders, so the
+        columns added after the standard cells by other modules keep their
+        place.
+    -->
+    <template
+        id="report_saleorder_document"
+        inherit_id="sale.report_saleorder_document"
+    >
+        <xpath expr="//t[@t-set='display_taxes']" position="after">
+            <t t-set="is_call_off" t-value="doc.order_type == 'call_off'" />
+            <t
+                t-set="display_discount"
+                t-value="any(l.call_off_discount > 0 for l in lines_to_report) if is_call_off else display_discount"
+            />
+            <t
+                t-set="display_taxes"
+                t-value="(not hide_taxes_details and any(l.call_off_tax_ids for l in lines_to_report)) if is_call_off else display_taxes"
+            />
+        </xpath>
+        <!-- The section and combo totals sum the call-off amounts -->
+        <xpath expr="//t[@t-set='price_field']" position="after">
+            <t
+                t-set="price_field"
+                t-value="'call_off_' + price_field if is_call_off else price_field"
+            />
+        </xpath>
+
+        <td name="td_product_priceunit" position="before">
+            <td
+                t-if="is_call_off"
+                name="td_call_off_priceunit"
+                class="text-end text-nowrap"
+            >
+                <span
+                    t-if="not collapse_prices and line.call_off_discount &lt; 0"
+                    t-out="(1 - line.call_off_discount / 100.0) * line.call_off_price_unit"
+                    t-options='{"widget": "float", "decimal_precision": "Product Price"}'
+                />
+                <span t-elif="not collapse_prices" t-field="line.call_off_price_unit" />
+            </td>
+        </td>
+        <td name="td_product_priceunit" position="attributes">
+            <attribute name="t-if">not is_call_off</attribute>
+        </td>
+
+        <td name="td_product_discount" position="before">
+            <td
+                t-if="is_call_off and display_discount"
+                name="td_call_off_discount"
+                class="text-end"
+            >
+                <t t-if="not collapse_prices">
+                    <span
+                        t-if="line.call_off_discount > 0"
+                        t-field="line.call_off_discount"
+                    />
+                </t>
+            </td>
+        </td>
+        <td name="td_product_discount" position="attributes">
+            <attribute name="t-if" add="not is_call_off" separator=" and " />
+        </td>
+
+        <td name="td_product_taxes" position="before">
+            <td
+                t-if="is_call_off and display_taxes"
+                name="td_call_off_taxes"
+                class="text-end"
+            >
+                <span
+                    t-out="', '.join(tax.tax_label for tax in line.call_off_tax_ids if tax.tax_label)"
+                />
+            </td>
+        </td>
+        <td name="td_product_taxes" position="attributes">
+            <attribute name="t-if" add="not is_call_off" separator=" and " />
+        </td>
+
+        <td name="td_product_subtotal" position="before">
+            <td
+                t-if="is_call_off"
+                name="td_call_off_subtotal"
+                class="text-end o_price_total"
+            >
+                <span
+                    t-if="not collapse_prices"
+                    t-out="line[price_field]"
+                    t-options="{'widget': 'monetary', 'display_currency': doc.currency_id}"
+                    class="text-nowrap"
+                />
+            </td>
+        </td>
+        <td name="td_product_subtotal" position="attributes">
+            <attribute name="t-if">not is_call_off</attribute>
+        </td>
+
+        <xpath
+            expr="//t[@t-call='sale.document_tax_totals']/t[@t-set='tax_totals']"
+            position="attributes"
+        >
+            <attribute
+                name="t-value"
+            >doc.call_off_tax_totals if is_call_off else doc.tax_totals</attribute>
+        </xpath>
+    </template>
+</odoo>
